@@ -2,26 +2,125 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
 
-@media (prefers-color-scheme: dark) {
+@layer base {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --color-primary: #1B3A6B;
+    --color-primary-dark: #0A1628;
+    --color-gold: #C9A84C;
+    --color-gold-light: #E8C96A;
+    --font-heading: 'Sora', sans-serif;
+    --font-body: 'Inter', sans-serif;
+  }
+
+  html { 
+    scroll-behavior: smooth; 
+    font-family: var(--font-body);
+  }
+  
+  h1, h2, h3, h4, h5, h6 { 
+    font-family: var(--font-heading); 
+  }
+
+  /* Custom scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: #F7F8FC; }
+  ::-webkit-scrollbar-thumb { 
+    background: #C9A84C; 
+    border-radius: 3px; 
   }
 }
 
-body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  .btn-primary {
+    @apply bg-[#C9A84C] text-white font-semibold px-6 py-3 rounded-full 
+           hover:bg-[#E8C96A] transition-all duration-200 
+           hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0;
+  }
+
+  .btn-secondary {
+    @apply border-2 border-[#1B3A6B] text-[#1B3A6B] font-semibold 
+           px-6 py-3 rounded-full hover:bg-[#1B3A6B] hover:text-white 
+           transition-all duration-200;
+  }
+
+  .card {
+    @apply bg-white rounded-xl shadow-sm border border-gray-100 
+           hover:shadow-md transition-shadow duration-200;
+  }
+
+  .card-hover {
+    @apply card hover:-translate-y-1 hover:shadow-lg 
+           transition-all duration-200;
+  }
+
+  .gradient-primary {
+    @apply bg-gradient-to-br from-[#1B3A6B] to-[#0A1628];
+  }
+
+  .text-gradient-gold {
+    @apply bg-gradient-to-r from-[#C9A84C] to-[#E8C96A] 
+           bg-clip-text text-transparent;
+  }
+
+  .sidebar-item {
+    @apply flex items-center gap-3 px-4 py-3 rounded-xl 
+           text-gray-300 hover:text-white hover:bg-white/10 
+           transition-all duration-150 cursor-pointer;
+  }
+
+  .sidebar-item-active {
+    @apply sidebar-item bg-white/15 text-white;
+  }
+
+  .input-field {
+    @apply w-full px-4 py-3 border border-gray-200 rounded-xl 
+           focus:outline-none focus:ring-2 focus:ring-[#1B3A6B] 
+           focus:border-transparent transition-all;
+  }
+
+  .metric-card {
+    @apply card p-6 flex flex-col gap-1;
+  }
+
+  .trending-badge {
+    @apply inline-flex items-center gap-1 bg-amber-50 
+           border border-amber-200 text-amber-700 
+           text-xs font-semibold px-2 py-1 rounded-full;
+  }
 }
 
-@layer utilities {
-  .text-balance {
-    text-wrap: balance;
-  }
+/* Skeleton loading animation */
+@keyframes shimmer {
+  0% { background-position: -1000px 0; }
+  100% { background-position: 1000px 0; }
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%
+  );
+  background-size: 1000px 100%;
+  animation: shimmer 2s infinite linear;
+  border-radius: 8px;
+}
+
+/* Number count animation */
+@keyframes countUp {
+  from { transform: translateY(20px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.count-up { animation: countUp 0.5s ease-out forwards; }
+
+/* Confetti */
+.confetti-container {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 9999;
 }

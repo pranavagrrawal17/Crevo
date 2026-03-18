@@ -1,0 +1,801 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ─────────────────────────────────────
+// ENUMS
+// ─────────────────────────────────────
+
+enum UserRole {
+  BUSINESS
+  CREATOR
+  MANAGER
+  ADMIN
+}
+
+enum BusinessType {
+  CAFE
+  RESTAURANT
+  HOTEL
+  AIRBNB
+  RESORT
+  BOUTIQUE
+  SALON
+  GYM
+  D2C_BRAND
+  AGENCY
+  OTHER
+}
+
+enum Niche {
+  FOOD
+  TRAVEL
+  LIFESTYLE
+  FITNESS
+  TECH
+  FASHION
+  BEAUTY
+  FINANCE
+  GAMING
+  EDUCATION
+  OTHER
+}
+
+enum Platform {
+  INSTAGRAM
+  YOUTUBE
+  TWITTER
+  LINKEDIN
+  FACEBOOK
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  COUNTERED
+  DECLINED
+  EXPIRED
+  COMPLETED
+}
+
+enum CampaignStatus {
+  OFFER_SENT
+  NEGOTIATING
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum CollabType {
+  PAID
+  BARTER
+  PAID_AND_BARTER
+}
+
+enum ContentType {
+  INSTAGRAM_STORY
+  INSTAGRAM_POST
+  INSTAGRAM_REEL
+  YOUTUBE_MENTION
+  YOUTUBE_VIDEO
+  YOUTUBE_SHORTS
+  FULL_PACKAGE
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum PaymentGateway {
+  RAZORPAY
+  STRIPE
+}
+
+enum CertificationLevel {
+  STARTER
+  PRO
+  EXPERT
+  ELITE
+}
+
+enum ManagerApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum TravelPlanStatus {
+  ACTIVE
+  EXPIRED
+  CLOSED
+  COMPLETED
+}
+
+enum NotificationType {
+  NEW_OFFER
+  OFFER_ACCEPTED
+  OFFER_DECLINED
+  CAMPAIGN_UPDATE
+  PAYMENT_RECEIVED
+  TRENDING_SCORE_CHANGE
+  TRAVEL_PLAN_OFFER
+  NEW_CLIENT_LEAD
+  CERTIFICATION_UNLOCK
+  SYSTEM
+}
+
+enum Language {
+  ENGLISH
+  HINDI
+  TAMIL
+  TELUGU
+  KANNADA
+  BENGALI
+  MARATHI
+}
+
+// ─────────────────────────────────────
+// CORE USER MODEL
+// ─────────────────────────────────────
+
+model User {
+  id                String    @id @default(cuid())
+  email             String    @unique
+  emailVerified     DateTime?
+  phone             String?   @unique
+  phoneVerified     DateTime?
+  passwordHash      String?
+  name              String
+  avatar            String?
+  role              UserRole
+  city              String?
+  isActive          Boolean   @default(true)
+  isVerified        Boolean   @default(false)
+  onboardingComplete Boolean  @default(false)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  lastSeen          DateTime?
+
+  // Relations
+  accounts          Account[]
+  sessions          Session[]
+  businessProfile   BusinessProfile?
+  creatorProfile    CreatorProfile?
+  managerProfile    ManagerProfile?
+  sentMessages      Message[]         @relation("SentMessages")
+  notifications     Notification[]
+  sentOffers        Offer[]           @relation("OfferSender")
+  receivedOffers    Offer[]           @relation("OfferReceiver")
+  payments          Payment[]
+
+  @@index([email])
+  @@index([role])
+  @@index([city])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ─────────────────────────────────────
+// BUSINESS PROFILE
+// ─────────────────────────────────────
+
+model BusinessProfile {
+  id                  String       @id @default(cuid())
+  userId              String       @unique
+  businessName        String
+  businessType        BusinessType  @default(OTHER)
+  industry            String?
+  description         String?      @db.Text
+  city                String
+  locality            String?
+  state               String?
+  website             String?
+  instagramHandle     String?
+  youtubeChannel      String?
+  logoUrl             String?
+  coverUrl            String?
+  monthlyBudget       String?
+  targetNiches        Niche[]
+  isVerified          Boolean      @default(false)
+  verifiedAt          DateTime?
+  subscriptionPlan    String?      @default("free")
+  subscriptionExpiry  DateTime?
+  totalCampaigns      Int          @default(0)
+  totalReach          BigInt       @default(0)
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  user                User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaigns           Campaign[]
+  sentOffers          Offer[]
+  savedCreators       SavedCreator[]
+  savedSearches       SavedSearch[]
+  contentPosts        ContentPost[]
+
+  @@index([city])
+  @@index([businessType])
+}
+
+// ─────────────────────────────────────
+// CREATOR PROFILE
+// ─────────────────────────────────────
+
+model CreatorProfile {
+  id                    String    @id @default(cuid())
+  userId                String    @unique
+  username              String    @unique
+  displayName           String
+  bio                   String?   @db.Text
+  city                  String
+  state                 String?
+  niches                Niche[]
+  languages             Language[]
+  contentTypes          ContentType[]
+  isOpenToBarter        Boolean   @default(true)
+  minimumBudget         Int?
+  isVerified            Boolean   @default(false)
+  isProfileComplete     Boolean   @default(false)
+  profileCompleteness   Int       @default(0)
+  trendingScore         Int       @default(0)
+  trendingRank          Int?
+  trendingCategory      String?
+  authenticityScore     Int       @default(0)
+  lastScoreUpdate       DateTime?
+  subscriptionPlan      String?   @default("free")
+  subscriptionExpiry    DateTime?
+  totalEarnings         Decimal   @default(0) @db.Decimal(10, 2)
+  totalCollaborations   Int       @default(0)
+  postingStreak         Int       @default(0)
+  responseRate          Int       @default(100)
+  avgResponseTime       Int?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user                  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  socialAccounts        SocialAccount[]
+  travelPlans           TravelPlan[]
+  receivedOffers        Offer[]
+  campaigns             Campaign[]      @relation("CreatorCampaigns")
+  reviews               Review[]
+  rateCard              RateCard?
+  trendingScoreHistory  TrendingScoreHistory[]
+  collabRequests        CollabRequest[] @relation("CollabRequester")
+  collabRequestsReceived CollabRequest[] @relation("CollabReceiver")
+
+  @@index([city])
+  @@index([trendingScore(sort: Desc)])
+  @@index([username])
+}
+
+// ─────────────────────────────────────
+// SOCIAL ACCOUNT (Instagram/YouTube data)
+// ─────────────────────────────────────
+
+model SocialAccount {
+  id                  String    @id @default(cuid())
+  creatorProfileId    String
+  platform            Platform
+  handle              String
+  profileUrl          String?
+  accessToken         String?   @db.Text
+  refreshToken        String?   @db.Text
+  tokenExpiry         DateTime?
+  followerCount       BigInt    @default(0)
+  followingCount      Int       @default(0)
+  postCount           Int       @default(0)
+  subscriberCount     BigInt    @default(0)
+  totalViews          BigInt    @default(0)
+  avgViews            Int       @default(0)
+  engagementRate      Decimal   @default(0) @db.Decimal(5, 2)
+  avgLikes            Int       @default(0)
+  avgComments         Int       @default(0)
+  avgShares           Int       @default(0)
+  avgStoriesViews     Int       @default(0)
+  avgReelReach        Int       @default(0)
+  audienceData        Json?
+  lastSynced          DateTime?
+  isConnected         Boolean   @default(false)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  creatorProfile      CreatorProfile @relation(fields: [creatorProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([creatorProfileId, platform])
+  @@index([creatorProfileId])
+}
+
+// ─────────────────────────────────────
+// RATE CARD
+// ─────────────────────────────────────
+
+model RateCard {
+  id                    String    @id @default(cuid())
+  creatorProfileId      String    @unique
+  instagramStory        Int?
+  instagramPost         Int?
+  instagramReel30s      Int?
+  instagramReel60s      Int?
+  instagramReelLong     Int?
+  youtubeIntegration    Int?
+  youtubeDedicated      Int?
+  youtubeShorts         Int?
+  fullPackage           Int?
+  barterOpen            Boolean   @default(true)
+  barterDescription     String?
+  customPackages        Json?
+  lastUpdated           DateTime  @default(now())
+
+  creatorProfile        CreatorProfile @relation(fields: [creatorProfileId], references: [id], onDelete: Cascade)
+}
+
+// ─────────────────────────────────────
+// TRAVEL PLAN (Signature Feature)
+// ─────────────────────────────────────
+
+model TravelPlan {
+  id                  String           @id @default(cuid())
+  creatorProfileId    String
+  destination         String
+  destinationCity     String
+  destinationState    String?
+  destinationLat      Decimal?         @db.Decimal(10, 8)
+  destinationLng      Decimal?         @db.Decimal(11, 8)
+  startDate           DateTime
+  endDate             DateTime
+  isApproxDates       Boolean          @default(false)
+  lookingFor          String[]
+  collabType          CollabType
+  minimumBudget       Int?
+  notes               String?          @db.Text
+  contentPlanned      ContentType[]
+  visibility          String           @default("public")
+  status              TravelPlanStatus @default(ACTIVE)
+  viewCount           Int              @default(0)
+  offerCount          Int              @default(0)
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+  expiresAt           DateTime
+
+  creatorProfile      CreatorProfile   @relation(fields: [creatorProfileId], references: [id], onDelete: Cascade)
+  offers              Offer[]
+
+  @@index([destinationCity])
+  @@index([status])
+  @@index([startDate])
+  @@index([creatorProfileId])
+}
+
+// ─────────────────────────────────────
+// OFFER
+// ─────────────────────────────────────
+
+model Offer {
+  id                  String      @id @default(cuid())
+  senderId            String
+  receiverId          String
+  businessProfileId   String
+  creatorProfileId    String
+  travelPlanId        String?
+  contentTypes        ContentType[]
+  collabType          CollabType
+  budget              Decimal?    @db.Decimal(10, 2)
+  barterDescription   String?
+  brief               String?     @db.Text
+  briefFileUrl        String?
+  preferredDates      Json?
+  deliverableDeadline DateTime?
+  status              OfferStatus @default(PENDING)
+  isHotOffer          Boolean     @default(false)
+  expiresAt           DateTime
+  acceptedAt          DateTime?
+  declinedAt          DateTime?
+  counterOfferAmount  Decimal?    @db.Decimal(10, 2)
+  counterOfferNote    String?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  sender              User           @relation("OfferSender", fields: [senderId], references: [id])
+  receiver            User           @relation("OfferReceiver", fields: [receiverId], references: [id])
+  businessProfile     BusinessProfile @relation(fields: [businessProfileId], references: [id])
+  creatorProfile      CreatorProfile  @relation(fields: [creatorProfileId], references: [id])
+  travelPlan          TravelPlan?     @relation(fields: [travelPlanId], references: [id])
+  campaign            Campaign?
+  messageThread       MessageThread?
+
+  @@index([senderId])
+  @@index([receiverId])
+  @@index([status])
+  @@index([travelPlanId])
+  @@index([businessProfileId])
+  @@index([creatorProfileId])
+}
+
+// ─────────────────────────────────────
+// CAMPAIGN
+// ─────────────────────────────────────
+
+model Campaign {
+  id                    String          @id @default(cuid())
+  offerId               String          @unique
+  businessProfileId     String
+  creatorProfileId      String
+  title                 String
+  status                CampaignStatus  @default(OFFER_SENT)
+  agreedAmount          Decimal?        @db.Decimal(10, 2)
+  agreedBarterValue     String?
+  startDate             DateTime?
+  endDate               DateTime?
+  deliverables          Json
+  completedDeliverables Json            @default("[]")
+  reach                 BigInt          @default(0)
+  impressions           BigInt          @default(0)
+  engagement            Int             @default(0)
+  newFollowers          Int             @default(0)
+  promoCodeUsed         String?
+  promoCodeRedemptions  Int             @default(0)
+  linkClicks            Int             @default(0)
+  roiScore              Decimal?        @db.Decimal(3, 1)
+  postUrls              String[]
+  notes                 String?         @db.Text
+  reviews               Review[]
+  paymentStatus         PaymentStatus   @default(PENDING)
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  completedAt           DateTime?
+
+  offer                 Offer           @relation(fields: [offerId], references: [id])
+  businessProfile       BusinessProfile @relation(fields: [businessProfileId], references: [id])
+  creatorProfile        CreatorProfile  @relation("CreatorCampaigns", fields: [creatorProfileId], references: [id])
+  payments              Payment[]
+
+  @@index([businessProfileId])
+  @@index([creatorProfileId])
+  @@index([status])
+}
+
+// ─────────────────────────────────────
+// REVIEW
+// ─────────────────────────────────────
+
+model Review {
+  id              String   @id @default(cuid())
+  campaignId      String
+  reviewerRole    UserRole
+  rating          Int
+  comment         String?  @db.Text
+  createdAt       DateTime @default(now())
+
+  campaign              Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  creatorProfile        CreatorProfile @relation(fields: [creatorProfileId], references: [id])
+  creatorProfileId      String
+
+  @@index([campaignId])
+  @@index([creatorProfileId])
+}
+
+// ─────────────────────────────────────
+// MANAGER PROFILE
+// ─────────────────────────────────────
+
+model ManagerProfile {
+  id                    String                   @id @default(cuid())
+  userId                String                   @unique
+  agencyName            String?
+  bio                   String?                  @db.Text
+  city                  String?
+  yearsExperience       String                   @default("0-1")
+  platforms             Platform[]
+  niches                Niche[]
+  languages             Language[]
+  portfolioUrl          String?
+  maxClients            Int                      @default(5)
+  currentClientCount    Int                      @default(0)
+  certificationLevel    CertificationLevel       @default(STARTER)
+  modulesCompleted      Int[]
+  totalEarnings         Decimal                  @default(0) @db.Decimal(10, 2)
+  avgClientRating       Decimal?                 @db.Decimal(3, 2)
+  applicationStatus     ManagerApplicationStatus @default(PENDING)
+  applicationNotes      String?
+  isActive              Boolean                  @default(false)
+  subscriptionPlan      String?                  @default("starter")
+  subscriptionExpiry    DateTime?
+  createdAt             DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
+
+  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  managedClients        ManagedClient[]
+  contentPosts          ContentPost[]
+
+  @@index([city])
+  @@index([applicationStatus])
+}
+
+// ─────────────────────────────────────
+// MANAGED CLIENT
+// ─────────────────────────────────────
+
+model ManagedClient {
+  id                String         @id @default(cuid())
+  managerProfileId  String
+  businessProfileId String
+  monthlyRetainer   Decimal        @db.Decimal(10, 2)
+  startDate         DateTime       @default(now())
+  endDate           DateTime?
+  isActive          Boolean        @default(true)
+  healthScore       Int            @default(50)
+  postingFrequency  Int            @default(4)
+  notes             String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  managerProfile    ManagerProfile  @relation(fields: [managerProfileId], references: [id], onDelete: Cascade)
+  contentPosts      ContentPost[]
+
+  @@index([managerProfileId])
+  @@index([businessProfileId])
+}
+
+// ─────────────────────────────────────
+// CONTENT POST (AI Social Media Manager)
+// ─────────────────────────────────────
+
+model ContentPost {
+  id                  String    @id @default(cuid())
+  businessProfileId   String?
+  managerProfileId    String?
+  managedClientId     String?
+  platform            Platform
+  contentType         String
+  caption             String?   @db.Text
+  hashtags            String[]
+  mediaUrls           String[]
+  scheduledAt         DateTime?
+  postedAt            DateTime?
+  status              String    @default("draft")
+  aiGenerated         Boolean   @default(false)
+  language            Language  @default(ENGLISH)
+  reach               Int?
+  impressions         Int?
+  likes               Int?
+  comments            Int?
+  shares              Int?
+  saves               Int?
+  engagementRate      Decimal?  @db.Decimal(5, 2)
+  isApproved          Boolean   @default(false)
+  approvedAt          DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  businessProfile     BusinessProfile? @relation(fields: [businessProfileId], references: [id])
+  managerProfile      ManagerProfile?  @relation(fields: [managerProfileId], references: [id])
+  managedClient       ManagedClient?   @relation(fields: [managedClientId], references: [id])
+
+  @@index([businessProfileId])
+  @@index([managerProfileId])
+  @@index([scheduledAt])
+  @@index([status])
+}
+
+// ─────────────────────────────────────
+// MESSAGING
+// ─────────────────────────────────────
+
+model MessageThread {
+  id          String    @id @default(cuid())
+  offerId     String?   @unique
+  participant1Id String
+  participant2Id String
+  lastMessageAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  offer       Offer?    @relation(fields: [offerId], references: [id])
+  messages    Message[]
+
+  @@index([participant1Id])
+  @@index([participant2Id])
+}
+
+model Message {
+  id            String    @id @default(cuid())
+  threadId      String
+  senderId      String
+  content       String    @db.Text
+  fileUrl       String?
+  fileType      String?
+  isRead        Boolean   @default(false)
+  readAt        DateTime?
+  isOfferCard   Boolean   @default(false)
+  offerData     Json?
+  createdAt     DateTime  @default(now())
+
+  thread        MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender        User          @relation("SentMessages", fields: [senderId], references: [id])
+
+  @@index([threadId])
+  @@index([senderId])
+}
+
+// ─────────────────────────────────────
+// NOTIFICATIONS
+// ─────────────────────────────────────
+
+model Notification {
+  id          String           @id @default(cuid())
+  userId      String
+  type        NotificationType
+  title       String
+  body        String
+  data        Json?
+  isRead      Boolean          @default(false)
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isRead])
+  @@index([createdAt(sort: Desc)])
+}
+
+// ─────────────────────────────────────
+// PAYMENTS
+// ─────────────────────────────────────
+
+model Payment {
+  id              String         @id @default(cuid())
+  userId          String
+  campaignId      String?
+  amount          Decimal        @db.Decimal(10, 2)
+  currency        String         @default("INR")
+  gateway         PaymentGateway
+  gatewayOrderId  String?
+  gatewayPaymentId String?
+  status          PaymentStatus  @default(PENDING)
+  metadata        Json?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  user            User           @relation(fields: [userId], references: [id])
+  campaign        Campaign?      @relation(fields: [campaignId], references: [id])
+
+  @@index([userId])
+  @@index([campaignId])
+  @@index([status])
+}
+
+// ─────────────────────────────────────
+// TRENDING SCORE HISTORY
+// ─────────────────────────────────────
+
+model TrendingScoreHistory {
+  id                String    @id @default(cuid())
+  creatorProfileId  String
+  score             Int
+  rank              Int?
+  instagramScore    Int
+  youtubeScore      Int
+  engagementScore   Int
+  frequencyScore    Int
+  activityScore     Int
+  calculatedAt      DateTime  @default(now())
+
+  creatorProfile    CreatorProfile @relation(fields: [creatorProfileId], references: [id], onDelete: Cascade)
+
+  @@index([creatorProfileId])
+  @@index([calculatedAt])
+}
+
+// ─────────────────────────────────────
+// SAVED CREATORS (Business shortlist)
+// ─────────────────────────────────────
+
+model SavedCreator {
+  id                  String    @id @default(cuid())
+  businessProfileId   String
+  creatorProfileId    String
+  notes               String?
+  createdAt           DateTime  @default(now())
+
+  businessProfile     BusinessProfile @relation(fields: [businessProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([businessProfileId, creatorProfileId])
+  @@index([businessProfileId])
+}
+
+// ─────────────────────────────────────
+// SAVED SEARCHES
+// ─────────────────────────────────────
+
+model SavedSearch {
+  id                  String    @id @default(cuid())
+  businessProfileId   String
+  name                String
+  filters             Json
+  lastResultCount     Int       @default(0)
+  newResultCount      Int       @default(0)
+  createdAt           DateTime  @default(now())
+
+  businessProfile     BusinessProfile @relation(fields: [businessProfileId], references: [id], onDelete: Cascade)
+
+  @@index([businessProfileId])
+}
+
+// ─────────────────────────────────────
+// CREATOR COLLAB REQUESTS
+// ─────────────────────────────────────
+
+model CollabRequest {
+  id              String    @id @default(cuid())
+  requesterId     String
+  receiverId      String
+  message         String?
+  status          String    @default("pending")
+  createdAt       DateTime  @default(now())
+
+  requester       CreatorProfile @relation("CollabRequester", fields: [requesterId], references: [id])
+  receiver        CreatorProfile @relation("CollabReceiver", fields: [receiverId], references: [id])
+
+  @@index([requesterId])
+  @@index([receiverId])
+}
+
+// ─────────────────────────────────────
+// SUBSCRIPTION PLANS
+// ─────────────────────────────────────
+
+model SubscriptionPlan {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  userRole    UserRole
+  priceMonthly Int
+  priceYearly  Int
+  features    Json
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+}
